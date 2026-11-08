@@ -294,9 +294,71 @@ main.container {
     color: #59635b;
 }
 
+/* Produkty z databázy a formuláre */
+.product-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.product-card {
+    overflow-wrap: anywhere;
+}
+
+.product-description {
+    white-space: pre-wrap;
+}
+
+.product-form {
+    max-width: 640px;
+    overflow-wrap: anywhere;
+}
+
+.form-field {
+    margin-bottom: 20px;
+}
+
+.form-field label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: bold;
+}
+
+.form-field input, .form-field textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #b8c0ba;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.form-field textarea {
+    resize: vertical;
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.danger {
+    color: #7c3030;
+    border-color: #7c3030;
+}
+
+.form-errors {
+    margin-bottom: 20px;
+    padding: 16px;
+    color: #7c3030;
+    background: #fff1f1;
+    border: 1px solid #7c3030;
+}
+
 /* Mobil a menšie tablety: obsah bude v jednom stĺpci. */
 @media (max-width: 760px) {
-    .cart-layout, .categories {
+    .cart-layout, .categories, .product-list {
         grid-template-columns: 1fr;
     }
 

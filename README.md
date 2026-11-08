@@ -2,96 +2,133 @@
 
 **Andrej Čepan · 5ZYI34**
 
-Jednoduchá semestrálna aplikácia vo frameworku Vaííčko. Aktuálne funguje úvodná stránka,
-košík a navigácia medzi nimi. Obsah je statický; nákupné tlačidlá a prihlásenie zatiaľ nič nespracúvajú.
+Semestrálna aplikácia vo frameworku Vaííčko. Úvodná stránka a ukážkový košík používajú
+spoločný layout. Stránka **Produkty** umožňuje načítať, pridať, upraviť a odstrániť produkty v databáze.
+Prihlásenie a nákupné funkcie košíka zatiaľ nie sú implementované.
 
-## Spustenie
+## Spustenie na tomto počítači
 
-Vo VS Code otvorte **Terminal → Run Task → Spustiť Futbalový e-shop**.
-Potom v prehliadači otvorte **http://localhost:8000**. Server zastavíte cez **Ctrl+C** v termináli.
-Ak server už beží, stačí otvoriť adresu v prehliadači.
+PHP 8.3 a MariaDB 11.4 sú pripravené lokálne mimo repozitára. Databáza aj tabuľka už sú vytvorené.
+Vo VS Code cez **Terminal → Run Task** spustite postupne:
 
-Rovnaké spustenie cez PowerShell v koreňovom priečinku projektu:
+1. **Spustiť lokálnu databázu** – počkajte na správu `ready for connections`.
+2. **Spustiť Futbalový e-shop** – otvorte **http://localhost:8000** a v menu kliknite na **Produkty**.
+
+Ak už obe služby bežia, stačí otvoriť prehliadač. Každú zastavíte cez **Ctrl+C** v jej termináli.
+Údaje zostanú uložené aj po zastavení databázy.
+
+To isté môžete spustiť v dvoch PowerShell termináloch v koreňovom priečinku projektu:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-db.ps1
+```
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-[start.ps1](start.ps1) hľadá PHP najprv v PATH, potom v `%LOCALAPPDATA%\Programs\PHP\8.3`.
-Na tomto počítači je PHP pripravené v druhej uvedenej ceste. Parameter `ExecutionPolicy`
-platí len pre spustený proces a nemení systémové nastavenia.
+[start-db.ps1](start-db.ps1) používa lokálnu MariaDB z `%LOCALAPPDATA%\Programs\MariaDB\mariadb-11.4.13-winx64`.
+Dáta sú v `%LOCALAPPDATA%\VAII\MariaDB`. [start.ps1](start.ps1) hľadá PHP v PATH alebo
+v `%LOCALAPPDATA%\Programs\PHP\8.3`. V PHP musí byť povolené rozšírenie `pdo_mysql`.
+Parameter `ExecutionPolicy` platí len pre dané spustenie.
 
-Na inom počítači potrebujete PHP 8.3 alebo novšie. Ak je v PATH, stačí:
+## Spustenie cez Docker na inom počítači
+
+Nainštalujte a spustite Docker s podporou Linux kontajnerov. V koreňovom priečinku projektu spustite:
 
 ```sh
-php -S localhost:8000 -t public
+docker compose -f docker/docker-compose.yml up -d
 ```
 
-Verejný koreň servera je **public**. PHP stránky otvárajte cez server, nie dvojklikom.
-Databázu ani Composer pre túto úlohu netreba.
+- Aplikácia: **http://localhost**
+- Adminer na prezeranie databázy: **http://localhost:8080**
+- Prihlásenie do Adminera: server `db`, používateľ `vaiicko_user`, heslo `dtb456`, databáza `vaiicko_db`.
 
-## Ako sa zobrazí stránka
+Docker vytvorí databázu podľa [docker/.env](docker/.env) a pri prvom spustení s prázdnym dátovým úložiskom
+importuje [docker/sql/01-products.sql](docker/sql/01-products.sql). Tabuľka je na začiatku prázdna;
+prvý produkt pridajte cez formulár. Web počká, kým bude databáza pripravená.
+Dáta sa uchovávajú vo volume `db_data`.
 
-Príklad: `http://localhost:8000/?c=home&a=kosik`
+Ak už databázu máte z predchádzajúcej úlohy, nové SQL súbory sa automaticky nespustia.
+Tabuľku pridáte týmto príkazom bez zmazania existujúcich dát:
 
-1. Požiadavka príde do [public/index.php](public/index.php), ktorý spustí framework.
-2. Framework prečíta `c=home` (kontrolér) a `a=kosik` (akcia).
-3. V [HomeController.php](App/Controllers/HomeController.php) zavolá metódu `kosik()`.
-4. `return $this->html()` vyberie podľa názvu kontroléra a akcie pohľad [kosik.view.php](App/Views/Home/kosik.view.php).
-5. Obsah pohľadu sa vloží cez `$contentHTML` do [spoločného layoutu](App/Views/Layouts/root.layout.view.php).
-6. Prehliadač dostane hotové HTML a načíta [style.css](public/css/style.css).
+```sh
+docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/01-products.sql"
+```
 
-Úvodná stránka funguje rovnako s akciou `index`. Bez parametrov sa automaticky použije `home.index`.
-Kontrolér vyberá pohľad, pohľad obsahuje obsah stránky a layout pridáva spoločnú hlavičku, menu a pätičku.
+Zastavenie: `docker compose -f docker/docker-compose.yml down`.
+Lokálna MariaDB a Docker používajú rovnaký port 3306, preto spúšťajte vždy len jeden variant.
 
-V pohľadoch a layoute sa používajú tri jednoduché pomôcky frameworku:
+Verejný koreň webového servera je **public**. PHP stránky otvárajte cez server, nie dvojklikom.
+[Configuration.php](App/Configuration.php) používa pre lokálne PHP adresu `127.0.0.1`
+a pre Apache v Dockeri názov služby `db`. Pri inom prostredí upravte databázové nastavenia v tomto súbore.
 
-- `$link->url('home.kosik')` vytvorí odkaz na akciu košíka.
-- `$link->asset('css/style.css')` vytvorí cestu k súboru vo verejnom priečinku.
-- `e(...)` upraví text na bezpečný výpis do HTML, napríklad znak `&` v odkaze.
+## Databázová entita
+
+Tabuľka `products` má primárny kľúč a štyri ďalšie atribúty:
+
+| Stĺpec | SQL typ | Význam |
+| --- | --- | --- |
+| `id` | INT UNSIGNED, AUTO_INCREMENT | Primárny kľúč |
+| `name` | VARCHAR(100) | Názov produktu |
+| `description` | VARCHAR(2000) | Opis produktu |
+| `price` | DECIMAL(8,2) UNSIGNED | Cena v eurách |
+| `stock` | INT UNSIGNED | Počet kusov na sklade |
+
+[Product.php](App/Models/Product.php) dedí z modelu Vaííčka. Názvy vlastností zodpovedajú stĺpcom tabuľky.
+Cena a počet sú v PHP uložené ako text, aby formulár vedel zachovať aj chybný vstup;
+pred uložením sa skontrolujú a databáza ich uloží do číselných stĺpcov.
+
+## Ako funguje CRUD
+
+[ProductController.php](App/Controllers/ProductController.php) obsahuje tieto akcie:
+
+| Akcia | Čo robí | ORM |
+| --- | --- | --- |
+| `index` | Načíta a zobrazí aktuálny zoznam | `Product::getAll()` |
+| `form` | Zobrazí prázdny formulár alebo načíta produkt na úpravu | `new Product()` / `Product::getOne()` |
+| `save` | Skontroluje formulár a pridá alebo upraví produkt | `$product->save()` |
+| `delete` | Zobrazí potvrdenie, po odoslaní odstráni produkt | `$product->delete()` |
+
+Príklad adresy zoznamu: `?c=product`. Úprava produktu: `?c=product&a=form&id=1`.
+Parameter `c` určuje kontrolér, `a` akciu a `id` konkrétny produkt.
+
+Požiadavka príde do [public/index.php](public/index.php). Framework zavolá akciu kontroléra,
+ktorá načíta model a pošle údaje do pohľadu. Obsah pohľadu vloží do spoločného layoutu cez `$contentHTML`.
+Po zápise alebo odstránení sa stránka presmeruje na čerstvý zoznam z databázy.
+
+Pridanie a úprava zdieľajú jeden formulár. Ukladanie a odstránenie prebiehajú iba cez POST.
+Skrytý token overuje, že bol formulár otvorený v rovnakej návšteve stránky; nejde o prihlásenie.
+Kontrolujeme povinné texty, nezápornú cenu s najviac dvoma desatinnými miestami a celý počet kusov.
+Texty vypisujeme cez `e(...)`, odkazy vytvára `$link->url()` a cestu k CSS `$link->asset()`.
 
 ## Kde čo upraviť
 
 | Čo chcete zmeniť | Súbor |
 | --- | --- |
-| Akcie stránok | [App/Controllers/HomeController.php](App/Controllers/HomeController.php) |
-| Obsah úvodnej stránky | [App/Views/Home/index.view.php](App/Views/Home/index.view.php) |
-| Produkty a súhrn košíka | [App/Views/Home/kosik.view.php](App/Views/Home/kosik.view.php) |
-| Hlavičku, menu alebo pätičku oboch stránok | [App/Views/Layouts/root.layout.view.php](App/Views/Layouts/root.layout.view.php) |
-| Farby, rozostupy a mobilné zobrazenie | [public/css/style.css](public/css/style.css) |
-| Názov aplikácie a nastavenia | [App/Configuration.php](App/Configuration.php) |
-| Spustenie vo VS Code | [.vscode/tasks.json](.vscode/tasks.json) |
+| Databázovú tabuľku | [docker/sql/01-products.sql](docker/sql/01-products.sql) |
+| Model produktu | [App/Models/Product.php](App/Models/Product.php) |
+| CRUD operácie | [App/Controllers/ProductController.php](App/Controllers/ProductController.php) |
+| Zoznam produktov | [App/Views/Product/index.view.php](App/Views/Product/index.view.php) |
+| Formulár pridania a úpravy | [App/Views/Product/form.view.php](App/Views/Product/form.view.php) |
+| Potvrdenie odstránenia | [App/Views/Product/delete.view.php](App/Views/Product/delete.view.php) |
+| Úvodnú stránku a ukážku košíka | [App/Views/Home/](App/Views/Home/) |
+| Spoločnú hlavičku, menu a pätičku | [App/Views/Layouts/root.layout.view.php](App/Views/Layouts/root.layout.view.php) |
+| Vzhľad a mobilné zobrazenie | [public/css/style.css](public/css/style.css) |
 
-[Framework/](Framework/) je pôvodné jadro Vaííčka. Pri úpravách obsahu stránok doň netreba zasahovať.
-[App/Models/](App/Models/) je pripravený pre budúce dátové modely a [App/Views/_Error/](App/Views/_Error/)
-obsahuje chybový pohľad frameworku. Databáza a prihlasovanie sa zatiaľ nepoužívajú.
+[Framework/](Framework/) zostáva pôvodným jadrom Vaííčka. [html/](html/) obsahuje nezmenenú úlohu 4.
+Pôvodný plán semestrálky je v [analýze](analyza/README.md).
 
-Pôvodná úloha 4 zostáva v [html/](html/). Opis a plán semestrálky sú v [analýze](analyza/README.md),
-návrh rozloženia vo [wireframe.pdf](analyza/wireframe.pdf).
+## Ako si úlohu otestovať
 
-## Rýchle overenie
-
-1. Otvorte úvodnú stránku a cez menu prejdite do košíka.
-2. Skontrolujte dva produkty, tri kusy a celkovú cenu 110 €.
-3. Skúste odkazy **Domov**, **Ponuka produktov** a **Pokračovať v nákupe**.
-4. Zúžte okno alebo cez F12 a Ctrl+Shift+M nastavte šírku 375 px.
-   Súhrn košíka má byť pod produktmi a stránka sa nemá posúvať vodorovne.
-
-Obrázky produktov sú zástupné plochy, logo je znak lopty. JavaScript ani externé obrázky sa nenačítavajú.
-
-## Voliteľné spustenie cez Docker
-
-Konfigurácia v [docker/](docker/) pochádza z frameworku. Ak používate Docker, na túto úlohu stačí služba `web`:
-
-```sh
-docker compose -f docker/docker-compose.yml up -d web
-```
-
-Otvorte **http://localhost**. Zastavenie: `docker compose -f docker/docker-compose.yml down`.
-Služby `db` a `adminer` sú pripravené pre neskoršiu prácu s databázou.
+1. Otvorte **Produkty → Pridať produkt** a vyplňte napríklad: Lopta, Tréningová lopta, 25,50 €, 8 kusov.
+2. Uložte formulár. Produkt musí byť v zozname aj po obnovení stránky.
+3. Kliknite na **Upraviť**, zmeňte cenu a počet kusov, uložte a overte nové údaje.
+4. Kliknite na **Odstrániť**. Najprv skúste **Zrušiť**, potom odstránenie potvrďte.
+5. Overte navigáciu na Domov a Košík. Košík je stále samostatná statická ukážka.
+6. Cez F12 a Ctrl+Shift+M skúste šírku 375 px: karty aj formuláre sa musia zmestiť bez posúvania do strán.
 
 ## Použitý framework
 
 [Vaííčko](https://github.com/thevajko/vaiicko) 3.0.7, commit `1abe6ab1672d062277a6f86953b9f5ef0775e93e`.
-Dokumentácia: [vytvorenie stránky](https://github.com/thevajko/vaiicko/wiki/06-Vytvorenie-vlastnej-str%C3%A1nky)
-a [spoločné rozloženie](https://github.com/thevajko/vaiicko/wiki/12-Rozlo%C5%BEenie-celej-str%C3%A1nky).
+Projekt používa vstavané ORM; žiadna ďalšia knižnica ani JavaScript nie sú potrebné.

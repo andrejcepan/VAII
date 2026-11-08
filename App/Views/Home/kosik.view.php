@@ -40,7 +40,7 @@
             </div>
             <strong class="item-price">50 €</strong>
         </article>
-        <a class="back-link" href="<?= e($link->url('home.index')) ?>#ponuka">← Pokračovať v nákupe</a>
+        <a class="back-link" href="<?= e($link->url('product.index')) ?>">← Pokračovať v nákupe</a>
     </section>
 
     <section class="summary panel" aria-labelledby="summary-title">

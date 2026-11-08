@@ -1,7 +1,11 @@
+<?php
+
+/** @var \Framework\Support\LinkGenerator $link */
+?>
 <section class="welcome">
     <h1>Všetko pre váš futbal</h1>
     <p>Základné vybavenie pre rekreačných aj aktívnych futbalistov na jednom mieste.</p>
-    <a class="button primary" href="#ponuka">Prezrieť ponuku</a>
+    <a class="button primary" href="<?= e($link->url('product.index')) ?>">Prezrieť produkty</a>
 </section>
 
 <section id="ponuka" aria-labelledby="ponuka-title">
@@ -21,4 +25,4 @@
         </article>
     </div>
 </section>
-<p class="note">Ukážka rozloženia aplikácie. Prihlásenie, objednávky a nákupné funkcie zatiaľ nie sú dostupné.</p>
+<p class="note">V časti Produkty môžete spravovať ponuku. Prihlásenie a nákupné funkcie zatiaľ nie sú dostupné.</p>

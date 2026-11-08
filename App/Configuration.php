@@ -18,8 +18,8 @@ class Configuration
     public const SHOW_EXCEPTION_DETAILS = true;
     public const ERROR_HANDLER_CLASS = ErrorHandler::class;
 
-    // Databázu zatiaľ nepoužívame. Hodnoty sú pripravené pre Docker.
-    public const DB_HOST = 'db';
+    // PHP server a CLI používajú lokálnu DB; Apache v Dockeri používa službu db.
+    public const DB_HOST = PHP_SAPI === 'apache2handler' ? 'db' : '127.0.0.1';
     public const DB_NAME = 'vaiicko_db';
     public const DB_USER = 'vaiicko_user';
     public const DB_PASS = 'dtb456';

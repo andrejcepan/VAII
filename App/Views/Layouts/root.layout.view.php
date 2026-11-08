@@ -3,7 +3,7 @@
 /** @var string $contentHTML */
 /** @var \Framework\Support\LinkGenerator $link */
 
-// Layout obsahuje spoločné časti oboch stránok.
+// Layout obsahuje spoločné časti všetkých stránok.
 // $link vytvára odkazy; $contentHTML je už vykreslený obsah konkrétneho pohľadu.
 ?>
 <!DOCTYPE html>
@@ -31,7 +31,7 @@
     <nav class="navigation" aria-label="Hlavná navigácia">
         <div class="container nav-content">
             <a href="<?= e($link->url('home.index')) ?>">Domov</a>
-            <a href="<?= e($link->url('home.index')) ?>#ponuka">Ponuka produktov</a>
+            <a href="<?= e($link->url('product.index')) ?>">Produkty</a>
             <a href="<?= e($link->url('home.kosik')) ?>">Košík</a>
             <button type="button">Moje objednávky</button>
         </div>

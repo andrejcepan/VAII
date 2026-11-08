@@ -2,6 +2,14 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Spustiť lokálnu databázu",
+            "type": "shell",
+            "command": "powershell",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/start-db.ps1"],
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
             "label": "Spustiť Futbalový e-shop",
             "type": "shell",
             "command": "php",
