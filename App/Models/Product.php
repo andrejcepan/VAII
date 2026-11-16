@@ -16,4 +16,11 @@ class Product extends Model
     // Cena a počet zostávajú textom aj pri neplatnom vstupe vo formulári.
     public string $price = '';
     public string $stock = '0';
+    public ?int $categoryId = null;
+
+    // ORM načíta kategóriu produktu; null znamená Bez kategórie.
+    public function getCategory(): ?Category
+    {
+        return $this->getOneRelated(Category::class, 'categoryId');
+    }
 }

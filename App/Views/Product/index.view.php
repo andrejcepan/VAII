@@ -15,6 +15,7 @@
         <?php foreach ($products as $product): ?>
             <article class="panel product-card">
                 <h2><?= e($product->name) ?></h2>
+                <p>Kategória: <?= e($product->getCategory()?->name ?? 'Bez kategórie') ?></p>
                 <p class="product-description"><?= e($product->description) ?></p>
                 <p><strong><?= number_format((float) $product->price, 2, ',', ' ') ?> €</strong></p>
                 <p>Na sklade: <?= e($product->stock) ?> ks</p>

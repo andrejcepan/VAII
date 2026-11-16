@@ -1,6 +1,7 @@
 <?php
 
 /** @var \App\Models\Product $product */
+/** @var \App\Models\Category[] $categories */
 /** @var string[] $errors */
 /** @var string $token */
 /** @var \Framework\Support\LinkGenerator $link */
@@ -31,6 +32,18 @@
     <div class="form-field">
         <label for="description">Opis</label>
         <textarea id="description" name="description" rows="4" maxlength="2000" required><?= e($product->description) ?></textarea>
+    </div>
+
+    <div class="form-field">
+        <label for="categoryId">Kategória</label>
+        <select id="categoryId" name="categoryId">
+            <option value="">Bez kategórie</option>
+            <?php foreach ($categories as $category): ?>
+                <option value="<?= e($category->id) ?>" <?= $product->categoryId === $category->id ? 'selected' : '' ?>>
+                    <?= e($category->name) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
     </div>
 
     <div class="form-field">

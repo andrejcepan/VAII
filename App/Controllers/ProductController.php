@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\Product;
+use App\Models\Category;
 use Framework\Core\BaseController;
 use Framework\Http\HttpException;
 use Framework\Http\Request;
@@ -36,6 +37,7 @@ class ProductController extends BaseController
 
         return $this->html([
             'product' => $product,
+            'categories' => Category::getAll(orderBy: 'name'),
             'errors' => [],
             'token' => $this->formToken(),
         ]);
@@ -59,6 +61,16 @@ class ProductController extends BaseController
         $product->price = str_replace(',', '.', $product->price);
 
         $errors = [];
+        $categoryId = $request->post('categoryId');
+        $product->categoryId = null;
+        if ($categoryId !== '' && $categoryId !== null) {
+            $categoryId = filter_var($categoryId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($categoryId === false || Category::getOne($categoryId) === null) {
+                $errors[] = 'Vybraná kategória neexistuje.';
+            } else {
+                $product->categoryId = $categoryId;
+            }
+        }
         if (!preg_match('/^.{1,100}$/us', $product->name)) {
             $errors[] = 'Názov musí obsahovať 1 až 100 znakov.';
         }
@@ -75,6 +87,7 @@ class ProductController extends BaseController
         if ($errors) {
             return $this->html([
                 'product' => $product,
+                'categories' => Category::getAll(orderBy: 'name'),
                 'errors' => $errors,
                 'token' => $this->formToken(),
             ], 'form');

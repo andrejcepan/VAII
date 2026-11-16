@@ -4,11 +4,12 @@
 
 Semestrálna aplikácia vo frameworku Vaííčko. Úvodná stránka a ukážkový košík používajú
 spoločný layout. Stránka **Produkty** umožňuje načítať, pridať, upraviť a odstrániť produkty v databáze.
+Stránka **Kategórie** poskytuje rovnaké operácie nad kategóriami a umožňuje meniť ich priradené produkty.
 Prihlásenie a nákupné funkcie košíka zatiaľ nie sú implementované.
 
 ## Spustenie na tomto počítači
 
-PHP 8.3 a MariaDB 11.4 sú pripravené lokálne mimo repozitára. Databáza aj tabuľka už sú vytvorené.
+PHP 8.3 a MariaDB 11.4 sú pripravené lokálne mimo repozitára. Databáza, obe tabuľky aj ich prepojenie už sú vytvorené.
 Vo VS Code cez **Terminal → Run Task** spustite postupne:
 
 1. **Spustiť lokálnu databázu** – počkajte na správu `ready for connections`.
@@ -45,15 +46,17 @@ docker compose -f docker/docker-compose.yml up -d
 - Prihlásenie do Adminera: server `db`, používateľ `vaiicko_user`, heslo `dtb456`, databáza `vaiicko_db`.
 
 Docker vytvorí databázu podľa [docker/.env](docker/.env) a pri prvom spustení s prázdnym dátovým úložiskom
-importuje [docker/sql/01-products.sql](docker/sql/01-products.sql). Tabuľka je na začiatku prázdna;
-prvý produkt pridajte cez formulár. Web počká, kým bude databáza pripravená.
+importuje v poradí [01-products.sql](docker/sql/01-products.sql) a [02-categories.sql](docker/sql/02-categories.sql).
+Prvý skript vytvorí produkty, druhý kategórie a cudzí kľúč. Tabuľky sú na začiatku prázdne;
+prvú kategóriu a produkt pridajte cez formuláre. Web počká, kým bude databáza pripravená.
 Dáta sa uchovávajú vo volume `db_data`.
 
 Ak už databázu máte z predchádzajúcej úlohy, nové SQL súbory sa automaticky nespustia.
-Tabuľku pridáte týmto príkazom bez zmazania existujúcich dát:
+Tabuľky a vzťah doplníte týmito príkazmi bez zmazania existujúcich dát:
 
 ```sh
 docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/01-products.sql"
+docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/02-categories.sql"
 ```
 
 Zastavenie: `docker compose -f docker/docker-compose.yml down`.
@@ -63,9 +66,14 @@ Verejný koreň webového servera je **public**. PHP stránky otvárajte cez ser
 [Configuration.php](App/Configuration.php) používa pre lokálne PHP adresu `127.0.0.1`
 a pre Apache v Dockeri názov služby `db`. Pri inom prostredí upravte databázové nastavenia v tomto súbore.
 
-## Databázová entita
+## Databázové entity a vzťah 1:N
 
-Tabuľka `products` má primárny kľúč a štyri ďalšie atribúty:
+**Jedna kategória môže obsahovať viac produktov. Produkt môže patriť najviac do jednej kategórie.**
+Prepojenie je uložené v `products.categoryId`, ktorý odkazuje na `categories.id`.
+Hodnota `NULL` znamená „Bez kategórie“, takže aj produkty z predchádzajúcej úlohy zostanú platné.
+
+Tabuľka `categories` obsahuje `id` (primárny kľúč), `name` (VARCHAR 100) a `description` (VARCHAR 2000).
+Tabuľka `products` obsahuje:
 
 | Stĺpec | SQL typ | Význam |
 | --- | --- | --- |
@@ -74,10 +82,26 @@ Tabuľka `products` má primárny kľúč a štyri ďalšie atribúty:
 | `description` | VARCHAR(2000) | Opis produktu |
 | `price` | DECIMAL(8,2) UNSIGNED | Cena v eurách |
 | `stock` | INT UNSIGNED | Počet kusov na sklade |
+| `categoryId` | INT UNSIGNED, NULL | Cudzí kľúč na `categories.id` |
 
 [Product.php](App/Models/Product.php) dedí z modelu Vaííčka. Názvy vlastností zodpovedajú stĺpcom tabuľky.
 Cena a počet sú v PHP uložené ako text, aby formulár vedel zachovať aj chybný vstup;
 pred uložením sa skontrolujú a databáza ich uloží do číselných stĺpcov.
+
+[Category.php](App/Models/Category.php) používa rovnaké ORM. Metóda `getProducts()` volá
+`getAllRelated()` a načíta produkty kategórie. Metóda `getCategory()` v produkte používa
+`getOneRelated()` na načítanie jeho kategórie.
+
+Priradenie zmeníte dvoma spôsobmi:
+
+- Vo formulári produktu vyberiete kategóriu alebo možnosť **Bez kategórie**.
+- Vo formulári kategórie zaškrtnete produkty, ktoré do nej majú patriť.
+  Vybraný produkt z inej kategórie sa presunie. Odškrtnutý produkt tejto kategórie zostane bez kategórie.
+  Nevybrané produkty ostatných kategórií sa nemenia.
+
+Kategória aj jej priradenia sa ukladajú v jednej transakcii cez ORM: pri chybe sa zmeny vrátia.
+Pri odstránení kategórie cudzí kľúč s `ON DELETE SET NULL` zachová produkty a zruší iba ich priradenie.
+Databáza zároveň odmietne priradenie k neexistujúcej kategórii.
 
 ## Ako funguje CRUD
 
@@ -93,6 +117,10 @@ pred uložením sa skontrolujú a databáza ich uloží do číselných stĺpcov
 Príklad adresy zoznamu: `?c=product`. Úprava produktu: `?c=product&a=form&id=1`.
 Parameter `c` určuje kontrolér, `a` akciu a `id` konkrétny produkt.
 
+[CategoryController.php](App/Controllers/CategoryController.php) má rovnaké akcie `index`, `form`,
+`save` a `delete`. Zoznam kategórií je na `?c=category`, formulár na `?c=category&a=form`.
+Kategórie v zozname zobrazujú aj názvy priradených produktov s odkazmi na ich úpravu.
+
 Požiadavka príde do [public/index.php](public/index.php). Framework zavolá akciu kontroléra,
 ktorá načíta model a pošle údaje do pohľadu. Obsah pohľadu vloží do spoločného layoutu cez `$contentHTML`.
 Po zápise alebo odstránení sa stránka presmeruje na čerstvý zoznam z databázy.
@@ -107,6 +135,10 @@ Texty vypisujeme cez `e(...)`, odkazy vytvára `$link->url()` a cestu k CSS `$li
 | Čo chcete zmeniť | Súbor |
 | --- | --- |
 | Databázovú tabuľku | [docker/sql/01-products.sql](docker/sql/01-products.sql) |
+| Kategórie a cudzí kľúč | [docker/sql/02-categories.sql](docker/sql/02-categories.sql) |
+| Model kategórie a načítanie jej produktov | [App/Models/Category.php](App/Models/Category.php) |
+| CRUD kategórií a zmenu prepojenia | [App/Controllers/CategoryController.php](App/Controllers/CategoryController.php) |
+| Zoznam, formulár a odstránenie kategórie | [App/Views/Category/](App/Views/Category/) |
 | Model produktu | [App/Models/Product.php](App/Models/Product.php) |
 | CRUD operácie | [App/Controllers/ProductController.php](App/Controllers/ProductController.php) |
 | Zoznam produktov | [App/Views/Product/index.view.php](App/Views/Product/index.view.php) |
@@ -121,12 +153,16 @@ Pôvodný plán semestrálky je v [analýze](analyza/README.md).
 
 ## Ako si úlohu otestovať
 
-1. Otvorte **Produkty → Pridať produkt** a vyplňte napríklad: Lopta, Tréningová lopta, 25,50 €, 8 kusov.
-2. Uložte formulár. Produkt musí byť v zozname aj po obnovení stránky.
-3. Kliknite na **Upraviť**, zmeňte cenu a počet kusov, uložte a overte nové údaje.
-4. Kliknite na **Odstrániť**. Najprv skúste **Zrušiť**, potom odstránenie potvrďte.
-5. Overte navigáciu na Domov a Košík. Košík je stále samostatná statická ukážka.
-6. Cez F12 a Ctrl+Shift+M skúste šírku 375 px: karty aj formuláre sa musia zmestiť bez posúvania do strán.
+1. V **Kategórie → Pridať kategóriu** vytvorte kategórie Lopty a Tréningové vybavenie s opisom.
+2. V **Produkty → Pridať produkt** pridajte loptu a vyberte kategóriu Lopty.
+3. Overte názov kategórie pri produkte aj loptu v zozname produktov kategórie.
+4. Upravte názov kategórie a overte zmenu aj pri produkte.
+5. Upravte Tréningové vybavenie, zaškrtnite loptu a uložte. Lopta sa presunie z pôvodnej kategórie.
+6. Odškrtnite ju a uložte. Produkt zostane uložený ako Bez kategórie. Skúste ho priradiť späť vo formulári produktu.
+7. Odstráňte kategóriu s produktom. Produkt musí zostať v zozname, iba jeho kategória sa zmení na Bez kategórie.
+8. Skontrolujte aj pôvodnú úpravu ceny, počtu a odstránenie produktu. Obnovte stránku a overte uložené údaje.
+9. Overte navigáciu na Domov a Košík. Košík je stále samostatná statická ukážka.
+10. Cez F12 a Ctrl+Shift+M skúste šírku 375 px: karty aj formuláre sa musia zmestiť bez posúvania do strán.
 
 ## Použitý framework
 

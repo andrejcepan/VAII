@@ -32,6 +32,7 @@
         <div class="container nav-content">
             <a href="<?= e($link->url('home.index')) ?>">Domov</a>
             <a href="<?= e($link->url('product.index')) ?>">Produkty</a>
+            <a href="<?= e($link->url('category.index')) ?>">Kategórie</a>
             <a href="<?= e($link->url('home.kosik')) ?>">Košík</a>
             <button type="button">Moje objednávky</button>
         </div>
