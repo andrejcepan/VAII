@@ -98,6 +98,11 @@ h3 {
     font-size: 32px;
 }
 
+.account-name {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
 .navigation {
     background: #e6ebe7;
 }

@@ -14,8 +14,8 @@ class Configuration
     // Spoločný layout: App/Views/Layouts/root.layout.view.php.
     public const ROOT_LAYOUT = 'root';
 
-    // Pri vývoji zobrazujeme podrobnosti o chybách.
-    public const SHOW_EXCEPTION_DETAILS = true;
+    // Používateľom nezobrazujeme interné chyby ani údaje z databázových dotazov.
+    public const SHOW_EXCEPTION_DETAILS = false;
     public const ERROR_HANDLER_CLASS = ErrorHandler::class;
 
     // PHP server a CLI používajú lokálnu DB; Apache v Dockeri používa službu db.
@@ -26,8 +26,9 @@ class Configuration
     public const DB_CONVENTIONS_CLASS = DefaultConventions::class;
     public const SHOW_SQL_QUERY = false;
 
-    // Prihlásenie je vypnuté: AUTH_CLASS a LOGIN_URL nie sú nastavené.
-    // Kľúč pre ukladanie používateľa do session pri budúcom prihlasovaní.
+    // Framework uloží overenú identitu do session a chránené stránky presmeruje na login.
+    public const AUTH_CLASS = \App\Auth\DatabaseAuthenticator::class;
+    public const LOGIN_URL = '?c=auth&a=login';
     public const IDENTITY_SESSION_KEY = 'fw.session.user.identity';
 
     // Predvolené nastavenia frameworku pre budúce nahrávanie súborov a modely.

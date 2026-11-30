@@ -25,4 +25,4 @@
         </article>
     </div>
 </section>
-<p class="note">V časti Produkty môžete spravovať ponuku. Prihlásenie a nákupné funkcie zatiaľ nie sú dostupné.</p>
+<p class="note">Produkty si môžete prezerať aj bez prihlásenia. Ponuku spravuje prihlásený správca. Košík je zatiaľ ukážka bez nákupných funkcií.</p>

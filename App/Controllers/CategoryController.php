@@ -14,6 +14,13 @@ class CategoryController extends BaseController
 {
     public function authorize(Request $request, string $action): bool
     {
+        if (!in_array($action, ['index', 'form', 'save', 'delete'], true)) {
+            throw new HttpException(404);
+        }
+        // Celá správa kategórií vrátane zmien prepojení je iba pre správcu.
+        if (!$this->user->isLoggedIn() || !$this->user->isAdmin()) {
+            return false;
+        }
         if ($request->isPost()) {
             $token = $request->post('token');
             if (!is_string($token) || !hash_equals($this->formToken(), $token)) {

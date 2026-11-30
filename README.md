@@ -5,11 +5,23 @@
 Semestrálna aplikácia vo frameworku Vaííčko. Úvodná stránka a ukážkový košík používajú
 spoločný layout. Stránka **Produkty** umožňuje načítať, pridať, upraviť a odstrániť produkty v databáze.
 Stránka **Kategórie** poskytuje rovnaké operácie nad kategóriami a umožňuje meniť ich priradené produkty.
-Prihlásenie a nákupné funkcie košíka zatiaľ nie sú implementované.
+Produkty sú verejné, ich zmeny a správa kategórií sú dostupné iba prihlásenému správcovi.
+Aplikácia podporuje prihlásenie, odhlásenie a registráciu zákazníka. Nákupné funkcie košíka zatiaľ nie sú implementované.
+
+## Testovacie účty
+
+| Prihlasovacie meno | Heslo | Rola |
+| --- | --- | --- |
+| `admin` | `Spravca123!` | Správca (`admin`) |
+| `zakaznik` | `Zakaznik123!` | Zákazník (`customer`) |
+
+Ide výhradne o testovacie údaje pre školské zadanie. V databáze sú uložené iba hashe hesiel.
+Prihlásenie: **http://localhost:8000/?c=auth&a=login** (pri Dockeri bez `:8000`).
+Po prihlásení sa meno a rola zobrazia v hlavičke. Odkaz **Odhlásiť sa** otvorí potvrdenie odhlásenia.
 
 ## Spustenie na tomto počítači
 
-PHP 8.3 a MariaDB 11.4 sú pripravené lokálne mimo repozitára. Databáza, obe tabuľky aj ich prepojenie už sú vytvorené.
+PHP 8.3 a MariaDB 11.4 sú pripravené lokálne mimo repozitára. Databáza, všetky tri tabuľky aj testovacie účty už sú vytvorené.
 Vo VS Code cez **Terminal → Run Task** spustite postupne:
 
 1. **Spustiť lokálnu databázu** – počkajte na správu `ready for connections`.
@@ -46,17 +58,19 @@ docker compose -f docker/docker-compose.yml up -d
 - Prihlásenie do Adminera: server `db`, používateľ `vaiicko_user`, heslo `dtb456`, databáza `vaiicko_db`.
 
 Docker vytvorí databázu podľa [docker/.env](docker/.env) a pri prvom spustení s prázdnym dátovým úložiskom
-importuje v poradí [01-products.sql](docker/sql/01-products.sql) a [02-categories.sql](docker/sql/02-categories.sql).
-Prvý skript vytvorí produkty, druhý kategórie a cudzí kľúč. Tabuľky sú na začiatku prázdne;
-prvú kategóriu a produkt pridajte cez formuláre. Web počká, kým bude databáza pripravená.
+importuje v poradí [01-products.sql](docker/sql/01-products.sql), [02-categories.sql](docker/sql/02-categories.sql)
+a [03-users.sql](docker/sql/03-users.sql). Vytvoria produkty, kategórie s cudzím kľúčom a používateľov s oboma testovacími účtami.
+Produkty a kategórie sú na začiatku prázdne; po prihlásení ako správca ich pridajte cez formuláre.
+Web počká, kým bude databáza pripravená.
 Dáta sa uchovávajú vo volume `db_data`.
 
 Ak už databázu máte z predchádzajúcej úlohy, nové SQL súbory sa automaticky nespustia.
-Tabuľky a vzťah doplníte týmito príkazmi bez zmazania existujúcich dát:
+Tabuľky, vzťah a testovacie účty doplníte týmito príkazmi bez zmazania existujúcich dát:
 
 ```sh
 docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/01-products.sql"
 docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/02-categories.sql"
+docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/03-users.sql"
 ```
 
 Zastavenie: `docker compose -f docker/docker-compose.yml down`.
@@ -65,6 +79,66 @@ Lokálna MariaDB a Docker používajú rovnaký port 3306, preto spúšťajte v�
 Verejný koreň webového servera je **public**. PHP stránky otvárajte cez server, nie dvojklikom.
 [Configuration.php](App/Configuration.php) používa pre lokálne PHP adresu `127.0.0.1`
 a pre Apache v Dockeri názov služby `db`. Pri inom prostredí upravte databázové nastavenia v tomto súbore.
+
+## Prihlásenie a oprávnenia
+
+| Časť aplikácie | Návštevník | Zákazník | Správca |
+| --- | --- | --- | --- |
+| Domov, produkty, JavaScriptové filtre, ukážka košíka | Áno | Áno | Áno |
+| Pridanie, úprava a odstránenie produktu | Nie | Nie | Áno |
+| Kategórie a priraďovanie produktov | Nie | Nie | Áno |
+| Registrácia zákazníka | Áno | Už prihlásený | Už prihlásený |
+
+- [User.php](App/Models/User.php) načítava účty z tabuľky `users` cez ORM. Meno je unikátne.
+- [DatabaseAuthenticator.php](App/Auth/DatabaseAuthenticator.php) dedí z frameworkového `SessionAuthenticator`.
+  Overí heslo cez `password_verify()` a framework uloží identitu do session.
+- [UserIdentity.php](App/Auth/UserIdentity.php) implementuje frameworkové `IIdentity`; obsahuje ID, meno a rolu, bez hesla alebo jeho hashu.
+- [AuthController.php](App/Controllers/AuthController.php) obsluhuje `login`, `register` a `logout`.
+  Registrácia uloží `password_hash(..., PASSWORD_DEFAULT)` a vždy nastaví rolu `customer` na serveri.
+- Metódy `authorize()` v kontroléroch produktov a kategórií kontrolujú oprávnenia **pred vykonaním akcie**.
+  Neprihláseného framework presmeruje na login; prihlásenému zákazníkovi vráti HTTP 403.
+  Platí to aj pre priamo zadanú URL a ručne odoslaný POST.
+- Zápisy a odhlásenie vyžadujú POST a token formulára. Pri prihlásení sa obnoví ID session,
+  odhlásenie zruší session aj jej cookie. Cookie má `HttpOnly`, `SameSite=Lax` a pri HTTPS aj `Secure`.
+
+Zákazník zatiaľ nemá vlastné objednávky ani skutočný nákupný košík. Jeho účet umožňuje overiť prihlásenie
+a obmedzenie prístupu oproti správcovi. Roly sa v tejto úlohe nemenia cez používateľské rozhranie.
+
+### Overenie prístupu
+
+1. Bez prihlásenia otvorte `?c=product&a=form` alebo `?c=category`: zobrazí sa prihlasovanie.
+2. Skúste nesprávne heslo: zobrazí sa chyba, používateľ zostane neprihlásený.
+3. Prihláste sa ako `zakaznik`. Katalóg a filtre fungujú, tlačidlá správy nie sú viditeľné.
+4. Ako zákazník zadajte rovnaké chránené URL ručne: odpoveď bude **403**.
+5. Odhláste sa a prihláste ako `admin`: správa produktov aj kategórií je dostupná.
+6. Pridajte, upravte a odstráňte skúšobný produkt a kategóriu vrátane zmeny ich prepojenia.
+7. Potvrďte odhlásenie a znova otvorte chránenú URL: prístup už nie je povolený.
+8. Vytvorte nový účet cez registráciu a prihláste sa. Dostane rolu zákazníka; opakované meno sa odmietne.
+
+## Databázový dump na odovzdanie
+
+[current.sql](docker/sql/dump/current.sql) je úplný export aktuálnej databázy: obsahuje všetky tri tabuľky,
+cudzí kľúč aj oba testovacie účty s hashmi. Je v podpriečinku [docker/sql/dump/](docker/sql/dump/),
+aby sa pri inicializácii Dockeru automaticky neimportoval znovu po skriptoch `01` až `03`.
+Docker automaticky spúšťa SQL súbory priamo v [docker/sql/](docker/sql/).
+
+Na obnovu odovzdaného stavu v Dockeri možno použiť:
+
+```sh
+docker compose -f docker/docker-compose.yml exec db mariadb -uvaiicko_user -pdtb456 vaiicko_db -e "source /docker-entrypoint-initdb.d/dump/current.sql"
+```
+
+**Obnova dumpu nahradí existujúce tabuľky a ich údaje.** Na aktualizáciu staršej úlohy používajte vyššie uvedené
+skripty `01` až `03`, ktoré existujúce záznamy zachovajú. Dump možno importovať aj cez Adminer do vybranej databázy.
+
+Ak pred odovzdaním zmeníte údaje, vytvorte aktuálny dump znova. Na tomto počítači, z koreňa projektu:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\MariaDB\mariadb-11.4.13-winx64\bin\mariadb-dump.exe" --host=127.0.0.1 --user=vaiicko_user --password=dtb456 --single-transaction --skip-lock-tables --default-character-set=utf8mb4 --result-file=docker/sql/dump/current.sql vaiicko_db
+```
+
+Parameter `--result-file` uloží SQL priamo do súboru so správnym kódovaním aj v PowerShelli.
+V odovzdávanej databáze používajte iba testovacie údaje.
 
 ## Databázové entity a vzťah 1:N
 
@@ -135,6 +209,10 @@ Texty vypisujeme cez `e(...)`, odkazy vytvára `$link->url()` a cestu k CSS `$li
 | Čo chcete zmeniť | Súbor |
 | --- | --- |
 | Databázovú tabuľku | [docker/sql/01-products.sql](docker/sql/01-products.sql) |
+| Používateľov a testovacie účty | [docker/sql/03-users.sql](docker/sql/03-users.sql) |
+| Prihlasovanie a overenie hesla | [App/Auth/DatabaseAuthenticator.php](App/Auth/DatabaseAuthenticator.php) |
+| Registráciu, login a logout | [App/Controllers/AuthController.php](App/Controllers/AuthController.php) |
+| Prihlasovacie formuláre | [App/Views/Auth/](App/Views/Auth/) |
 | Kategórie a cudzí kľúč | [docker/sql/02-categories.sql](docker/sql/02-categories.sql) |
 | Model kategórie a načítanie jej produktov | [App/Models/Category.php](App/Models/Category.php) |
 | CRUD kategórií a zmenu prepojenia | [App/Controllers/CategoryController.php](App/Controllers/CategoryController.php) |
@@ -153,6 +231,8 @@ Texty vypisujeme cez `e(...)`, odkazy vytvára `$link->url()` a cestu k CSS `$li
 Pôvodný plán semestrálky je v [analýze](analyza/README.md).
 
 ## Ako si úlohu otestovať
+
+Najprv sa prihláste ako **admin**.
 
 1. V **Kategórie → Pridať kategóriu** vytvorte kategórie Lopty a Tréningové vybavenie s opisom.
 2. V **Produkty → Pridať produkt** pridajte loptu a vyberte kategóriu Lopty.
@@ -186,6 +266,8 @@ Pri vypnutom JavaScripte zostane viditeľný celý zoznam s pôvodnými odkazmi 
 Ak databáza neobsahuje produkty, zobrazí sa pôvodná výzva na pridanie prvého produktu.
 
 ### Ako overiť JavaScript
+
+Produkty pripravte ako **admin**. Samotné filtre potom fungujú aj zákazníkovi alebo bez prihlásenia.
 
 1. Pridajte niekoľko produktov s rôznymi cenami, kategóriami a zásobami (aspoň jeden s počtom 0).
 2. Skúste vyhľadať slovo z názvu alebo opisu, napríklad `treningova` namiesto `Tréningová`.

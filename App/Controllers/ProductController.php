@@ -14,6 +14,13 @@ class ProductController extends BaseController
     // Zmeny prijímame iba z formulára otvoreného v tejto návšteve stránky.
     public function authorize(Request $request, string $action): bool
     {
+        if (!in_array($action, ['index', 'form', 'save', 'delete'], true)) {
+            throw new HttpException(404);
+        }
+        // Katalóg je verejný, všetky ostatné akcie sú iba pre správcu.
+        if ($action !== 'index' && (!$this->user->isLoggedIn() || !$this->user->isAdmin())) {
+            return false;
+        }
         if ($request->isPost()) {
             $token = $request->post('token');
             if (!is_string($token) || !hash_equals($this->formToken(), $token)) {

@@ -2,6 +2,7 @@
 
 /** @var string $contentHTML */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Auth\AppUser $user */
 
 // Layout obsahuje spoločné časti všetkých stránok.
 // $link vytvára odkazy; $contentHTML je už vykreslený obsah konkrétneho pohľadu.
@@ -22,7 +23,13 @@
                 Futbalový e-shop
             </a>
             <div class="header-actions">
-                <button type="button">Prihlásenie / Registrácia</button>
+                <?php if ($user->isLoggedIn()): ?>
+                    <span class="account-name"><?= e($user->getName()) ?> (<?= $user->isAdmin() ? 'správca' : 'zákazník' ?>)</span>
+                    <a class="button" href="<?= e($link->url('auth.logout')) ?>">Odhlásiť sa</a>
+                <?php else: ?>
+                    <a class="button" href="<?= e($link->url('auth.login')) ?>">Prihlásenie</a>
+                    <a class="button" href="<?= e($link->url('auth.register')) ?>">Registrácia</a>
+                <?php endif; ?>
                 <a class="button" href="<?= e($link->url('home.kosik')) ?>">Košík (3)</a>
             </div>
         </div>
@@ -32,7 +39,9 @@
         <div class="container nav-content">
             <a href="<?= e($link->url('home.index')) ?>">Domov</a>
             <a href="<?= e($link->url('product.index')) ?>">Produkty</a>
-            <a href="<?= e($link->url('category.index')) ?>">Kategórie</a>
+            <?php if ($user->isLoggedIn() && $user->isAdmin()): ?>
+                <a href="<?= e($link->url('category.index')) ?>">Kategórie</a>
+            <?php endif; ?>
             <a href="<?= e($link->url('home.kosik')) ?>">Košík</a>
             <button type="button">Moje objednávky</button>
         </div>
