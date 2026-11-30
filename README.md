@@ -142,6 +142,7 @@ Texty vypisujeme cez `e(...)`, odkazy vytvára `$link->url()` a cestu k CSS `$li
 | Model produktu | [App/Models/Product.php](App/Models/Product.php) |
 | CRUD operácie | [App/Controllers/ProductController.php](App/Controllers/ProductController.php) |
 | Zoznam produktov | [App/Views/Product/index.view.php](App/Views/Product/index.view.php) |
+| Vyhľadávanie, filtre a triedenie produktov | [public/js/products.js](public/js/products.js) |
 | Formulár pridania a úpravy | [App/Views/Product/form.view.php](App/Views/Product/form.view.php) |
 | Potvrdenie odstránenia | [App/Views/Product/delete.view.php](App/Views/Product/delete.view.php) |
 | Úvodnú stránku a ukážku košíka | [App/Views/Home/](App/Views/Home/) |
@@ -164,7 +165,37 @@ Pôvodný plán semestrálky je v [analýze](analyza/README.md).
 9. Overte navigáciu na Domov a Košík. Košík je stále samostatná statická ukážka.
 10. Cez F12 a Ctrl+Shift+M skúste šírku 375 px: karty aj formuláre sa musia zmestiť bez posúvania do strán.
 
+## JavaScript: filtrovanie a triedenie produktov
+
+Na stránke **Produkty** môžete bez obnovenia stránky:
+
+- Hľadať v názve aj opise, bez ohľadu na veľké písmená a diakritiku. Viac slov sa vyhľadáva súčasne.
+- Vybrať kategóriu alebo produkty bez kategórie a zapnúť **Iba skladom**.
+- Triediť podľa názvu, ceny vzostupne/zostupne alebo pôvodného poradia (najnovšie pridané).
+- Sledovať počet výsledkov a jedným tlačidlom vrátiť všetky filtre aj triedenie na začiatok.
+
+Samostatný súbor [products.js](public/js/products.js) obsahuje triedu `ProductCatalog`.
+`readProducts()` načíta údaje z HTML kariet, `bindEvents()` pripojí udalosti formulára,
+`matches()` vyhodnotí filtre, `compare()` určí poradie a `update()` upraví DOM aj počet výsledkov.
+`normalize()` zjednotí text pri hľadaní a `reset()` obnoví formulár.
+Skript obsahuje viac než 50 riadkov vlastného kódu bez prázdnych riadkov a komentárov, nepoužíva knižnice.
+
+Kontrolér načítava produkty a kategórie cez ORM. Pohľad pridá ovládacie prvky a údaje `data-*`
+na produktové karty. JavaScript filtruje všetky produkty načítané na stránke a nemení databázu.
+Pri vypnutom JavaScripte zostane viditeľný celý zoznam s pôvodnými odkazmi a filtre budú skryté.
+Ak databáza neobsahuje produkty, zobrazí sa pôvodná výzva na pridanie prvého produktu.
+
+### Ako overiť JavaScript
+
+1. Pridajte niekoľko produktov s rôznymi cenami, kategóriami a zásobami (aspoň jeden s počtom 0).
+2. Skúste vyhľadať slovo z názvu alebo opisu, napríklad `treningova` namiesto `Tréningová`.
+3. Zároveň vyberte kategóriu a **Iba skladom**. Počet musí zodpovedať viditeľným kartám.
+4. Vyskúšajte obe poradia ceny a názov A – Z. Ceny sa porovnávajú ako čísla.
+5. Zadajte neexistujúce slovo: zobrazí sa správa o prázdnom výsledku.
+6. Kliknite na **Zrušiť filtre**: vrátia sa všetky produkty aj pôvodné poradie.
+7. Po filtrovaní skúste odkazy **Upraviť** a **Odstrániť**, aj úzke mobilné zobrazenie.
+
 ## Použitý framework
 
 [Vaííčko](https://github.com/thevajko/vaiicko) 3.0.7, commit `1abe6ab1672d062277a6f86953b9f5ef0775e93e`.
-Projekt používa vstavané ORM; žiadna ďalšia knižnica ani JavaScript nie sú potrebné.
+Projekt používa vstavané ORM a čistý JavaScript; žiadna ďalšia knižnica nie je potrebná.

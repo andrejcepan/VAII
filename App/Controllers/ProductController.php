@@ -26,7 +26,10 @@ class ProductController extends BaseController
     // READ: načíta aktuálne produkty z databázy.
     public function index(Request $request): Response
     {
-        return $this->html(['products' => Product::getAll(orderBy: 'id DESC')]);
+        return $this->html([
+            'products' => Product::getAll(orderBy: 'id DESC'),
+            'categories' => Category::getAll(orderBy: 'name'),
+        ]);
     }
 
     // Bez id zobrazíme prázdny formulár, s id údaje existujúceho produktu.
